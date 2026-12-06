@@ -23,8 +23,12 @@ claude plugin install workflow@shanep
   no half done rebase or merge, the default branch level with origin, no
   branch with work that never landed, CI green on head (or the repo's own
   check command passing at origin's head when there is no CI), git hooks that
-  actually run, and a check command an agent can find. Claude opens its first
-  reply with any problems and offers to fix them. A healthy repo says nothing.
+  actually run, and a check command an agent can find. It also checks
+  accessibility: images with no alt text and HTML pages with no `lang` in
+  the tracked docs and web files, and web pages that no accessibility
+  checker (axe, pa11y, Lighthouse, html-proofer or veraPDF) runs on. Claude
+  opens its first reply with any problems and offers to fix them. A healthy
+  repo says nothing.
 - **Tells Claude who else is here.** The first prompt in a session, and any
   prompt after a session starts or stops, gets a note listing the other
   sessions in the repo, what each one is working on (its first prompt) and

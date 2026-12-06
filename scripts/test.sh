@@ -1,5 +1,5 @@
 #!/bin/sh
-# Test slot.sh, clone.sh, turn.sh, awake.sh and connectors.sh in a scratch folder. Run by check.sh.
+# Test slot.sh, clone.sh, turn.sh, awake.sh, connectors.sh and a11y.sh in a scratch folder. Run by check.sh.
 set -u
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -116,5 +116,31 @@ rmdir "$cache.lock"
 sh "$here/connectors.sh" "$cache" "$work"
 expect "and the lock is given back" "$([ -e "$cache.lock" ] && echo held)" ""
 unset WORKFLOW_MCP_LIST
+
+site="$work/site"
+mkdir -p "$site"
+(
+    cd "$site" || exit 1
+    git init -q
+    printf '# Docs\n\n![](shot.png)\n![A chart of scores](chart.png)\n' >README.md
+    printf '<html lang="en">\n<img src="a.png" alt="">\n<img\n  src="b.png"\n  alt="Logo">\n<img src="c.png">\n</html>\n' >index.html
+    printf '<html>\n<p>No language</p>\n</html>\n' >nolang.html
+    printf 'export const A = (p) => <img {...p} />;\n' >a.jsx
+    printf '<img src="untracked.png">\n' >untracked.html
+    git add README.md index.html nolang.html a.jsx
+)
+found=$(cd "$site" && sh "$here/a11y.sh" | LC_ALL=C sort)
+expect "a11y.sh finds images with no alt, pages with no lang and no checker" "$found" "alt README.md:3
+alt index.html:6
+lang nolang.html
+nocheck"
+mkdir -p "$site/.github/workflows"
+echo "run: npx pa11y-ci" >"$site/.github/workflows/a11y.yml"
+(cd "$site" && git add .github/workflows/a11y.yml)
+expect "a checker in CI clears nocheck" "$(cd "$site" && sh "$here/a11y.sh" | grep -c nocheck)" 0
+empty="$work/empty"
+mkdir -p "$empty"
+(cd "$empty" && git init -q)
+expect "a repo with no docs or pages has nothing to report" "$(cd "$empty" && sh "$here/a11y.sh")" ""
 
 exit "$failed"

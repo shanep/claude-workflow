@@ -10,6 +10,10 @@
 # it has a check command. A missing piece fails quietly, so it is reported out
 # loud here.
 #
+# And it checks accessibility with a11y.sh: images with no alt text and HTML
+# pages with no lang in the tracked docs and web files, and web pages that
+# nothing runs an accessibility checker on.
+#
 # What it finds also goes in workflow-health in the checkout's git dir: the
 # time it ran, then the problems, each starting with "- ". The workflow module
 # reads it for the drboom pane.
@@ -26,6 +30,7 @@
 # many sessions start.
 
 command -v jq >/dev/null || exit 0
+here=$(cd "$(dirname "$0")" && pwd)
 top=$(git -C "${CLAUDE_PROJECT_DIR:-.}" rev-parse --show-toplevel 2>/dev/null) || exit 0
 cd "$top" || exit 0
 
@@ -161,6 +166,29 @@ explicit_check() {
 if [ -z "$(explicit_check)" ]
 then
 	note "The repo has no npm check script, make check target or just check recipe, so an agent has to guess how to run its checks. Add one that runs everything CI and the hooks run."
+fi
+
+# Accessibility. Only a few of each are named, since one fix usually shows
+# the way for the rest.
+a11y=$(sh "$here/a11y.sh" 2>/dev/null)
+list() {
+	printf '%s\n' "$a11y" | sed -n "s/^$1 //p" | head -n 5 | sed 's/^/  - /'
+}
+alts=$(printf '%s\n' "$a11y" | grep -c '^alt ')
+if [ "$alts" -gt 0 ]
+then
+	note "$alts image(s) have no alt text, so a screen reader skips them or reads out the file name. Add alt text that says what each one shows (alt=\"\" for decoration):
+$(list alt)"
+fi
+langs=$(printf '%s\n' "$a11y" | grep -c '^lang ')
+if [ "$langs" -gt 0 ]
+then
+	note "$langs HTML page(s) have no lang on <html>, so a screen reader has to guess the language. Add lang=\"en\" (or the page's language):
+$(list lang)"
+fi
+if printf '%s\n' "$a11y" | grep -qx nocheck
+then
+	note "The repo has web pages but nothing in CI or the hooks checks their accessibility. Add a checker such as pa11y-ci or axe to the check command."
 fi
 
 # The latest finished run of each workflow on the default branch. One still
