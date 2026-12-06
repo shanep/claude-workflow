@@ -158,12 +158,15 @@ mkdir -p "$tricky"
     printf '![](z.png)\n' >'>victim.md'
     printf 'x\n' >'|touch pwned;.md'
     printf '<html lang="en"></html>\n' >'my page.html'
-    mkdir -p scripts
-    printf 'npx pa11y-ci\n' >'scripts/run checks.sh'
+    printf '<img {src} {alt} />\n<img src={s} alt={a} />\n' >short.svelte
+    printf '<template><img v-bind="attrs"></template>\n' >bind.vue
+    printf '<!-- <img src="old.png"> -->\n<!--\n<img src="older.png">\n-->\n' >comment.md
+    mkdir -p web
+    printf '{"scripts": {"a11y": "pa11y-ci"}}\n' >web/package.json
     git add -A
 )
 found=$(cd "$tricky" && sh "$here/a11y.sh" | LC_ALL=C sort)
-expect "a11y.sh skips code, arrow functions and custom elements, and catches data-alt" "$found" "alt >victim.md:1
+expect "a11y.sh skips code, comments, shorthand, spreads and custom elements, and catches data-alt" "$found" "alt >victim.md:1
 alt data.html:2"
 expect "a file named >victim.md does not empty victim.md" "$(cat "$tricky/victim.md")" keep
 expect "a file named |touch pwned;.md runs nothing" "$([ -e "$tricky/pwned" ] && echo ran)" ""

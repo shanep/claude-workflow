@@ -35,14 +35,17 @@ set -- '*.md' '*.markdown' '*.html' '*.htm' '*.vue' '*.jsx' '*.tsx' \
 					print "alt $ARGV:", line_at($-[0]), "\n";
 				}
 			}
+			# A commented-out image is not on the page.
+			s{<!--.*?-->}{blank($&)}gse;
 			# Quoted strings and {...} expressions are skipped whole, so a >
-			# inside one (an arrow function, say) does not end the tag. A JSX
-			# spread ({...props}) may carry the alt, so it gets the benefit of
-			# the doubt.
+			# inside one (an arrow function, say) does not end the tag. The
+			# Svelte and Astro shorthand {alt} is an alt. A JSX spread
+			# ({...props}) or Vue v-bind="attrs" may carry the alt, so they get
+			# the benefit of the doubt.
 			while (/<img(?=[\s\/>])((?:"[^"]*"|\x27[^\x27]*\x27|(\{(?:[^{}]|(?2))*\})|[^>"\x27{])*)>/gs) {
 				my ($attrs, $at) = ($1, $-[0]);
 				print "alt $ARGV:", line_at($at), "\n"
-					unless $attrs =~ /(?:^|[\s:])alt\s*=|\{\s*\.\.\./i;
+					unless $attrs =~ /(?:^|[\s:])alt\s*=|(?<![=\w])\{\s*alt\s*\}|\{\s*\.\.\.|(?:^|\s)v-bind\s*=/i;
 			}
 			if ($ARGV =~ /\.html?$/i && /<html(?=[\s>])([^>]*)>/i && $1 !~ /(?:^|[\s:])lang\s*=/i) {
 				print "lang $ARGV\n";
@@ -57,8 +60,8 @@ set -- '*.md' '*.markdown' '*.html' '*.htm' '*.vue' '*.jsx' '*.tsx' \
 if [ -n "$(git ls-files -- '*.html' '*.htm' '*.vue' '*.jsx' '*.tsx' '*.svelte' '*.astro' | head -n 1)" ] &&
 	! git grep -q -i -E \
 		'axe-core|axe-cli|jest-axe|vitest-axe|cypress-axe|pa11y|lighthouse|html-?proofer|verapdf' \
-		-- .github/workflows .githooks package.json Makefile makefile GNUmakefile \
-		justfile Justfile .justfile 'scripts/*'
+		-- .github/workflows .githooks .husky package.json '*/package.json' \
+		Makefile makefile GNUmakefile justfile Justfile .justfile 'scripts/*'
 then
 	echo nocheck
 fi
