@@ -143,4 +143,29 @@ mkdir -p "$empty"
 (cd "$empty" && git init -q)
 expect "a repo with no docs or pages has nothing to report" "$(cd "$empty" && sh "$here/a11y.sh")" ""
 
+# Things that look like problems but are not, and file names perl's magic
+# open would run or truncate.
+tricky="$work/tricky"
+mkdir -p "$tricky"
+(
+    cd "$tricky" || exit 1
+    git init -q
+    # shellcheck disable=SC2016 # the backticks are Markdown, not commands
+    printf 'Every `<img>` needs alt text, and `![](x)` is wrong.\n\n```html\n<img src="x.png">\n![](y.png)\n```\n' >README.md
+    printf 'export const A = () => <img src={a} onError={() => hide()} alt="Logo" />;\n' >arrow.jsx
+    printf '<html lang="en">\n<img src="d.png" data-alt="no">\n<img-comparison-slider></img-comparison-slider>\n</html>\n' >data.html
+    printf 'keep\n' >victim.md
+    printf '![](z.png)\n' >'>victim.md'
+    printf 'x\n' >'|touch pwned;.md'
+    printf '<html lang="en"></html>\n' >'my page.html'
+    mkdir -p scripts
+    printf 'npx pa11y-ci\n' >'scripts/run checks.sh'
+    git add -A
+)
+found=$(cd "$tricky" && sh "$here/a11y.sh" | LC_ALL=C sort)
+expect "a11y.sh skips code, arrow functions and custom elements, and catches data-alt" "$found" "alt >victim.md:1
+alt data.html:2"
+expect "a file named >victim.md does not empty victim.md" "$(cat "$tricky/victim.md")" keep
+expect "a file named |touch pwned;.md runs nothing" "$([ -e "$tricky/pwned" ] && echo ran)" ""
+
 exit "$failed"
