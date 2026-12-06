@@ -161,14 +161,21 @@ mkdir -p "$tricky"
     printf '<img {src} {alt} />\n<img src={s} alt={a} />\n' >short.svelte
     printf '<template><img v-bind="attrs"></template>\n' >bind.vue
     printf '<!-- <img src="old.png"> -->\n<!--\n<img src="older.png">\n-->\n' >comment.md
+    # shellcheck disable=SC2016 # the backticks are Markdown, not commands
+    printf '```\r\n<img src="crlf.png">\r\n```\r\n' >crlf.md
+    printf '<img src="b.png" alt>\n<img [alt]="name" src="c.png">\n<img [attr.alt]="n">\n' >bare.html
+    printf '![](dash.png)\n' >'-notes.md'
+    printf 'x\n' >'-esystem(q(touch pwned2));#.md'
     mkdir -p web
     printf '{"scripts": {"a11y": "pa11y-ci"}}\n' >web/package.json
     git add -A
 )
 found=$(cd "$tricky" && sh "$here/a11y.sh" | LC_ALL=C sort)
-expect "a11y.sh skips code, comments, shorthand, spreads and custom elements, and catches data-alt" "$found" "alt >victim.md:1
+expect "a11y.sh skips code, comments, shorthand, spreads and custom elements, and catches data-alt" "$found" "alt -notes.md:1
+alt >victim.md:1
 alt data.html:2"
 expect "a file named >victim.md does not empty victim.md" "$(cat "$tricky/victim.md")" keep
 expect "a file named |touch pwned;.md runs nothing" "$([ -e "$tricky/pwned" ] && echo ran)" ""
+expect "a file named -esystem(...).md runs nothing" "$([ -e "$tricky/pwned2" ] && echo ran)" ""
 
 exit "$failed"
